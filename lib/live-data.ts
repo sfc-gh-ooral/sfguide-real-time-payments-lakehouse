@@ -34,7 +34,7 @@ export async function getPipeline(): Promise<Pipeline> {
   const t0 = Date.now();
   const [clock, table, ice, info, channels, pipes, dtInfo, dtShow, refreshes, alerts, runs] = await Promise.all([
     query<{ NOW: number }>(`SELECT ${EP('NOW_TS')} AS NOW FROM CLOCK`),
-    query<Pipeline['table']>(`SELECT COUNT(*) AS ROWS, COUNT_IF(SOURCE = 'STREAM') AS STREAMED, COUNT_IF(SOURCE = 'BACKFILL') AS BACKFILL,
+    query<Omit<Pipeline['table'], 'ROWS'> & { TOTAL_ROWS: number }>(`SELECT COUNT(*) AS TOTAL_ROWS, COUNT_IF(SOURCE = 'STREAM') AS STREAMED, COUNT_IF(SOURCE = 'BACKFILL') AS BACKFILL,
         ${EP("MAX(IFF(SOURCE = 'STREAM', EVENT_TS, NULL))")} AS LAST_STREAM_TS,
         DATEDIFF(second, MAX(IFF(SOURCE = 'STREAM', EVENT_TS, NULL)), SYSDATE()) AS FRESHNESS_SEC,
         COUNT_IF(SOURCE = 'STREAM' AND EVENT_TS > DATEADD(minute, -10, SYSDATE())) AS STREAMED_10M
@@ -64,7 +64,7 @@ export async function getPipeline(): Promise<Pipeline> {
   const t = table[0];
   return {
     now: Number(clock[0].NOW),
-    table: { ROWS: Number(t.ROWS), STREAMED: Number(t.STREAMED), BACKFILL: Number(t.BACKFILL), LAST_STREAM_TS: num(t.LAST_STREAM_TS),
+    table: { ROWS: Number(t.TOTAL_ROWS), STREAMED: Number(t.STREAMED), BACKFILL: Number(t.BACKFILL), LAST_STREAM_TS: num(t.LAST_STREAM_TS),
       FRESHNESS_SEC: num(t.FRESHNESS_SEC), STREAMED_10M: Number(t.STREAMED_10M) },
     iceberg: {
       NAME: 'RTP_LAKEHOUSE.RAW.PAYMENT_EVENTS', CATALOG: String(i.catalog_name ?? ''), EXTERNAL_VOLUME: String(i.external_volume_name ?? ''),
@@ -173,9 +173,9 @@ export async function runAlert(): Promise<AlertRun> {
   await query('EXECUTE ALERT PAYMENT_BREACH_ALERT');
   for (let i = 0; i < 40; i++) {
     await new Promise((r) => setTimeout(r, 2000));
-    const runs = await query<{ STATE: string; ERR: string | null }>(`SELECT STATE, ERROR_MESSAGE AS ERR
-      FROM TABLE(INFORMATION_SCHEMA.ALERT_HISTORY(SCHEDULED_TIME_RANGE_START => DATEADD(minute, -1, ?::TIMESTAMP_TZ), RESULT_LIMIT => 20))
-      WHERE NAME = 'PAYMENT_BREACH_ALERT' AND DATABASE_NAME = 'RTP_LAKEHOUSE' AND SCHEDULED_TIME >= DATEADD(second, -2, ?::TIMESTAMP_TZ)
+    const runs = await query<{ STATE: string; ERR: string | null }>(`SELECT STATE, SQL_ERROR_MESSAGE AS ERR
+      FROM TABLE(INFORMATION_SCHEMA.ALERT_HISTORY(SCHEDULED_TIME_RANGE_START => DATEADD(minute, -1, ?::TIMESTAMP_LTZ), RESULT_LIMIT => 20))
+      WHERE NAME = 'PAYMENT_BREACH_ALERT' AND DATABASE_NAME = 'RTP_LAKEHOUSE' AND SCHEDULED_TIME >= DATEADD(second, -2, ?::TIMESTAMP_LTZ)
         AND STATE NOT IN ('SCHEDULED', 'EXECUTING') ORDER BY SCHEDULED_TIME DESC LIMIT 1`, [started, started]);
     if (runs[0]) {
       const [{ N: after }] = await query<{ N: number }>('SELECT COUNT(*) AS N FROM INCIDENTS');

@@ -2,8 +2,12 @@
 with Snowpipe Streaming (high-performance architecture), through PAYMENT_EVENTS_PIPE.
 
 Usage:
-  python scripts/stream_events.py --rate 20 --seconds 300
-  python scripts/stream_events.py --rate 40 --seconds 600 --inject outage   # wallet decline spike
+  python scripts/stream_events.py --seconds 600
+  python scripts/stream_events.py --seconds 900 --inject outage --inject-after 300   # wallet outage after 5 min
+
+The default rate (3 events per second) matches the 24-hour history that setup backfills, so the
+thresholds behave the same on streamed and backfilled minutes. Higher rates work but raise the
+per-merchant counts the small-ticket rule looks at.
 
 Needs SNOWFLAKE_ACCOUNT, SNOWFLAKE_USERNAME and SNOWFLAKE_PRIVATE_KEY_PATH (the same values as
 .env.local). The key never leaves this machine; the SDK profile file is written to a temp folder
@@ -42,7 +46,7 @@ def event(rng: random.Random, n: int, inject: str | None) -> dict:
     else:
         code, latency = rng.choice(RETURNS), 300 + 900 * rng.random()
     return {
-        "event_id": f"ES{int(time.time())}{n:06d}",
+        "event_id": f"ES{int(time.time() * 1000)}{n:07d}",
         "event_ts": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f"),
         "event_type": etype, "rail": rail, "merchant_id": f"M{rng.randint(1, 40):03d}",
         "amount": amount, "currency": "USD", "status": status, "error_code": code, "latency_ms": round(latency),
@@ -51,10 +55,12 @@ def event(rng: random.Random, n: int, inject: str | None) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--rate", type=float, default=20, help="events per second")
+    ap.add_argument("--rate", type=float, default=3, help="events per second")
     ap.add_argument("--seconds", type=int, default=300)
-    ap.add_argument("--inject", choices=["outage"], default=None)
+    ap.add_argument("--inject", choices=["outage"], default=None, help="outage: wallet processor declines about 40%% of authorizations")
+    ap.add_argument("--inject-after", type=int, default=0, help="seconds of normal traffic before the injected outage starts")
     ap.add_argument("--seed", type=int, default=24)
+    ap.add_argument("--channel", default="generator_1", help="channel name; use a different one per concurrent producer")
     a = ap.parse_args()
     for v in ("SNOWFLAKE_ACCOUNT", "SNOWFLAKE_USERNAME", "SNOWFLAKE_PRIVATE_KEY_PATH"):
         if not os.environ.get(v):
@@ -69,17 +75,18 @@ def main() -> int:
                    "private_key": open(os.environ["SNOWFLAKE_PRIVATE_KEY_PATH"]).read()}, f)
     os.chmod(profile, 0o600)
     rng = random.Random(a.seed)
-    client = StreamingIngestClient(client_name="rtp_generator", db_name="RTP_LAKEHOUSE", schema_name="RAW",
+    client = StreamingIngestClient(client_name=f"rtp_{a.channel}", db_name="RTP_LAKEHOUSE", schema_name="RAW",
                                    pipe_name="PAYMENT_EVENTS_PIPE", profile_json=profile)
     try:
-        channel, _ = client.open_channel("generator_1")
+        channel, _ = client.open_channel(a.channel)
         n, t0 = 0, time.time()
         while time.time() - t0 < a.seconds:
             target = int((time.time() - t0) * a.rate)
             while n < target:
                 n += 1
-                channel.append_row(event(rng, n, a.inject), offset_token=str(n))
-            if n and n % max(1, int(a.rate * 10)) == 0:
+                inject = a.inject if time.time() - t0 >= a.inject_after else None
+                channel.append_row(event(rng, n, inject), offset_token=str(n))
+            if n and n % max(1, int(a.rate * 30)) == 0:
                 print(f"{n} events sent in {time.time() - t0:.0f} s", flush=True)
             time.sleep(0.05)
         channel.wait_for_flush(timeout_seconds=60)
