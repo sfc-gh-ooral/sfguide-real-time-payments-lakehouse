@@ -10,3 +10,5 @@ __pycache__/
 profile.json
 .api-parked/
 test-results/
+.shots/
+tsconfig.tsbuildinfo

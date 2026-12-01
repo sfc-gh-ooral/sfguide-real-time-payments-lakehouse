@@ -20,17 +20,18 @@ export function totals(rows: RailMinuteRow[], from: number, to: number, rail?: n
 }
 export const rate = (n: number, d: number) => (d > 0 ? n / d : null);
 
-/** Per-bucket series over the last `hours`, one value per rail, for charts. */
+/** Per-bucket series over the last `hours` before `now` (exclusive), one value per rail, for charts.
+ * Only complete buckets are returned, so a minute or window still filling never shows as a dip. */
 export function series(rows: RailMinuteRow[], now: number, hours: number, bucketMin: number, pick: (t: Totals) => number | null) {
   const start = now - hours * 3600, step = bucketMin * 60;
   const buckets = new Map<number, Totals[]>();
   for (const r of rows) {
-    if (r[0] < start || r[0] > now) continue;
+    if (r[0] < start || r[0] >= now) continue;
     const b = start + Math.floor((r[0] - start) / step) * step;
     if (!buckets.has(b)) buckets.set(b, RAILS.map(zero));
     add(buckets.get(b)![r[1]], r);
   }
-  return [...buckets.keys()].sort((a, b) => a - b).map((b) => {
+  return [...buckets.keys()].filter((b) => b + step <= now).sort((a, b) => a - b).map((b) => {
     const row: Record<string, number | null> = { t: b };
     RAILS.forEach((rail, i) => { row[rail] = pick(buckets.get(b)![i]); });
     return row;

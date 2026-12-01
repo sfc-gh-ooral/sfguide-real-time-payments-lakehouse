@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real-Time Payments Lakehouse · Snowflake example</title>
+<meta name="description" content="Stream payment events into Snowflake in seconds, keep them in open Apache Iceberg tables, and monitor volumes, failures and spikes live. Synthetic data.">
+<link rel="stylesheet" href="assets/site.css">
+<script>try{if(localStorage.getItem('rtp-theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="./">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#121821" stroke="#36D3C5" stroke-opacity=".5"/><path d="M7 10h18M7 22h18" stroke="#9AA9BA" stroke-width="2" stroke-linecap="round"/><path d="M7 16h5l2-4 3 8 2-4h6" fill="none" stroke="#36D3C5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Real-Time Payments Lakehouse</span>
+    </a>
+    <nav class="links" aria-label="Page">
+      <a href="#screens">Screens</a><a href="#how">How it works</a><a href="#run">Run it</a>
+      <a href="https://github.com/sfc-gh-ooral/sfguide-real-time-payments-lakehouse">GitHub</a>
+      <button id="theme" class="ghost" type="button" aria-label="Switch color scheme">Day / night</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero wrap">
+  <p class="eyebrow">Payments · Operations · Snowflake example</p>
+  <h1>Know within a minute when a payment rail breaks.</h1>
+  <p class="lede">Northwind Payments, a fictional processor, moves card, instant-credit, ACH, wallet and wire payments
+    for 40 merchants. Its operations team learns about a processor outage from angry merchants, and its data team copies
+    every event into three systems. This example streams each event into Snowflake in seconds, keeps it in one open
+    <strong>Apache Iceberg</strong> table, rolls it up with <strong>Dynamic Tables</strong>, and opens an incident with an
+    <strong>Alert</strong> when declines, small-ticket bursts, settlement latency or returns cross a threshold.</p>
+  <div class="cta">
+    <a class="btn primary" href="try/">Try it in your browser</a>
+    <a class="btn" href="https://github.com/sfc-gh-ooral/sfguide-real-time-payments-lakehouse">View the repository</a>
+  </div>
+  <ul class="facts">
+    <li><span>No-account example</span>runs on recorded synthetic data</li>
+    <li><span>Live setup</span>about 40 s of SQL, then stream as long as you like</li>
+    <li><span>Expected cost</span>under 0.05 credits to set up; about 0.7 credits per hour while streaming</li>
+    <li><span>Needs</span>a Snowflake account, key-pair auth, Python and Node.js</li>
+  </ul>
+  <p class="note">Illustrative example on synthetic data. Logic is simplified and is not production software or payments, regulatory or compliance advice.</p>
+</section>
+
+<section class="wrap" id="screens">
+  <h2>What you get</h2>
+  <figure class="shot wide">
+    <img src="images/monitor.jpg" alt="Live monitor: KPIs for events per second, approval and decline rates, rail tiles with sparklines, a 60-minute events chart and 24-hour decline-rate and settlement-latency charts by rail" loading="lazy">
+    <figcaption><b>Live monitor.</b> Events per second, approval and decline rates and latency per rail, read from the <code>RAIL_MINUTE</code> Dynamic Table (1-minute target lag) over events that <b>Snowpipe Streaming</b> wrote to a <b>Snowflake-managed Iceberg table</b>. The 24-hour charts show the wallet outage spike and instant-credit settlement latency creeping past 8 seconds.</figcaption>
+  </figure>
+  <div class="grid2">
+    <figure class="shot">
+      <img src="images/pipeline.jpg" alt="Pipeline screen: producer, pipe, Iceberg table, Dynamic Tables and Alert as a flow, with ingest freshness, Dynamic Table lag and the Iceberg table's catalog and metadata version" loading="lazy">
+      <figcaption><b>Pipeline.</b> Ingest freshness and channel offsets from <b>Snowpipe Streaming</b>, Dynamic Table lag and refresh history from <code>INFORMATION_SCHEMA</code>, and the Iceberg table's catalog, storage and metadata version from <code>SHOW ICEBERG TABLES</code>.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="images/incidents.jpg" alt="Incidents screen: list of incidents with peak against threshold, and a detail chart of ACH AC01 returns per hour with the payee validation change shown just before the spike" loading="lazy">
+      <figcaption><b>Incidents.</b> A serverless <b>Snowflake Alert</b> checks breach windows every 5 minutes and calls a stored procedure that opens or extends incidents. The detail shows the window, the merchants affected and changes deployed just before it.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="images/alert.jpg" alt="Incidents screen after Run alert now: the run result (condition false, nothing new) above a wallet decline-rate incident that the scheduled Alert opened from streamed events, with its 5-minute decline-rate chart" loading="lazy">
+      <figcaption><b>Run alert now.</b> <code>EXECUTE ALERT</code> runs the same check on demand. Here the scheduled run had already opened an incident for a wallet processor outage injected into the live stream, so the manual run found nothing new.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="images/ask.jpg" alt="Ask payments screen: the answer to which merchants had the most authorizations under five dollars today, naming Quillmarsh Digital, with a results table" loading="lazy">
+      <figcaption><b>Ask payments.</b> A <b>Cortex Agent</b> answers in plain language using <b>Cortex Analyst</b> over the <code>PAYMENTS_SV</code> semantic view, and shows the SQL it ran.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap" id="how">
+  <h2>How it works</h2>
+  <ol class="flow">
+    <li><b>Stream.</b> <code>scripts/stream_events.py</code> opens a channel with the Snowpipe Streaming Python SDK and appends events to <code>PAYMENT_EVENTS_PIPE</code>.</li>
+    <li><b>Land in an open table.</b> The pipe writes Parquet files and Iceberg metadata for <code>RAW.PAYMENT_EVENTS</code>, a Snowflake-managed Iceberg table in Snowflake storage. No external volume to set up.</li>
+    <li><b>Roll up.</b> Three Dynamic Tables refresh incrementally with a 1-minute target lag: per rail, per merchant and per return code.</li>
+    <li><b>Detect.</b> Views cut the rollups into windows and episodes; a serverless Alert calls <code>OPEN_INCIDENTS</code> when one is new or growing.</li>
+    <li><b>Ask.</b> A Cortex Agent answers questions through a semantic view over merchant activity.</li>
+  </ol>
+  <table class="caps">
+    <thead><tr><th>Snowflake capability</th><th>What it does here</th><th>Docs</th></tr></thead>
+    <tbody>
+      <tr><td>Snowpipe Streaming (high-performance)</td><td>Ingests events from the Python producer</td><td><a href="https://docs.snowflake.com/en/user-guide/snowpipe-streaming/data-load-snowpipe-streaming-overview">Overview</a></td></tr>
+      <tr><td>Snowflake-managed Apache Iceberg tables</td><td>Stores the events in an open format, with Snowflake as the catalog</td><td><a href="https://docs.snowflake.com/en/user-guide/tables-iceberg">Iceberg tables</a></td></tr>
+      <tr><td>Dynamic Tables</td><td>Per-minute rollups with a 1-minute target lag</td><td><a href="https://docs.snowflake.com/en/user-guide/dynamic-tables-about">Dynamic Tables</a></td></tr>
+      <tr><td>Alerts</td><td>Opens incidents on threshold breaches</td><td><a href="https://docs.snowflake.com/en/user-guide/alerts">Alerts</a></td></tr>
+      <tr><td>Semantic views and Cortex Agents</td><td>Plain-language questions about merchants and rails</td><td><a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents">Cortex Agents</a></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="wrap" id="run">
+  <h2>Run it</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>No account: Sample mode</h3>
+      <p>Open the <a href="try/">hosted example</a>, or run it locally. It replays a recorded live run; agent answers are labeled <em>Sample AI response</em>.</p>
+<pre><code>git clone https://github.com/sfc-gh-ooral/sfguide-real-time-payments-lakehouse.git
+cd sfguide-real-time-payments-lakehouse
+npm ci && npm run dev</code></pre>
+    </div>
+    <div class="card">
+      <h3>Your account: Live mode</h3>
+      <p>Run <code>sql/setup.sql</code>, set up key-pair auth, add <code>.env.local</code>, start the app and stream:</p>
+<pre><code>python scripts/stream_events.py --seconds 900 \
+  --inject outage --inject-after 300</code></pre>
+      <p>Run <code>sql/cleanup.sql</code> when you're done. Steps, objects, cost and limitations are in the <a href="https://github.com/sfc-gh-ooral/sfguide-real-time-payments-lakehouse#readme">README</a>.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="wrap foot">
+  <p>Snow Packs are illustrative examples provided as-is. This is not an official Snowflake product and is not supported by Snowflake Support. All data is synthetic; Northwind Payments and its merchants are fictional.</p>
+  <p>Owner: Oz Oral · Last reviewed: December 2026 · Apache 2.0</p>
+</footer>
+<script>document.getElementById('theme').addEventListener('click',function(){var d=document.documentElement,t=d.dataset.theme==='light'?'dark':'light';d.dataset.theme=t;try{localStorage.setItem('rtp-theme',t)}catch(e){}});</script>
+</body>
+</html>

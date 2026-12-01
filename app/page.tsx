@@ -35,7 +35,7 @@ export default function MonitorPage() {
   const data = m.data;
   const live = data?.source === 'live';
   const rp = useReplay(data);
-  const end = rp.cursor + 60; // the cursor minute is included
+  const end = rp.cursor; // the cursor minute is still filling, so windows end before it
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -43,17 +43,17 @@ export default function MonitorPage() {
     const last5 = totals(rows, end - 300, end), last60 = totals(rows, end - 3600, end), last15 = totals(rows, end - 900, end);
     const rails = RAILS.map((r, i) => {
       const t = totals(rows, end - 900, end, i);
-      const spark = series(rows.filter((x) => x[1] === i), rp.cursor, 1, 1, (b) => b.events);
+      const spark = series(rows.filter((x) => x[1] === i), end, 1, 1, (b) => b.events);
       return { rail: r, events: t.events / 900, approval: rate(t.approved, t.auths), decline: rate(t.declined, t.auths), lat: rate(t.authLat, t.auths), spark };
     });
     return {
       eps: last5.events / 300, approval: rate(last60.approved, last60.auths), decline: rate(last60.declined, last60.auths),
       failure: rate(last60.failed, last60.auths), lat: rate(last15.authLat, last15.auths), returns: last60.returns, rails,
-      tape: series(rows, rp.cursor, 1, 1, (b) => b.events),
-      declines: series(rows, rp.cursor, 24, 15, (b) => rate(b.declined, b.auths)),
-      settle: series(rows, rp.cursor, 24, 30, (b) => rate(b.settleLat, b.settlements)),
+      tape: series(rows, end, 1, 1, (b) => b.events),
+      declines: series(rows, end, 24, 15, (b) => rate(b.declined, b.auths)),
+      settle: series(rows, end, 24, 30, (b) => rate(b.settleLat, b.settlements)),
     };
-  }, [data, end, rp.cursor]);
+  }, [data, end]);
 
   if (m.error && !data) return <ErrorBox error={m.error} />;
   if (!data || !view) return <div className="grid gap-4"><Skeleton h={90} /><Skeleton h={260} /><Skeleton h={260} /></div>;
