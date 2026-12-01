@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+/* Tokens from docs/DESIGN.md. Dark is the default; light is the "day shift" scheme. */
+:root {
+  --bg: #0B0F14; --panel: #121821; --panel-2: #18202B; --line: #243040;
+  --ink: #E6EDF5; --ink-2: #9AA9BA; --signal: #36D3C5; --watch: #F3B33D; --breach: #FF6F61; --ok: #5BD48A;
+  --signal-soft: rgba(54, 211, 197, .12); --watch-soft: rgba(243, 179, 61, .14); --breach-soft: rgba(255, 111, 97, .14);
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #F4F3EE; --panel: #FFFFFF; --panel-2: #ECEBE4; --line: #D9D6CC;
+  --ink: #141A22; --ink-2: #4E5B69; --signal: #0B7F76; --watch: #9A5F00; --breach: #B4362A; --ok: #1D7A45;
+  --signal-soft: rgba(11, 127, 118, .10); --watch-soft: rgba(154, 95, 0, .10); --breach-soft: rgba(180, 54, 42, .10);
+  color-scheme: light;
+}
+
+@layer base {
+  html { overflow-x: clip; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans), system-ui, sans-serif; font-size: 14px; }
+  a { color: inherit; }
+  code, .mono { font-family: var(--font-mono), ui-monospace, monospace; }
+  ::selection { background: var(--signal-soft); }
+}
+
+@layer components {
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+  .inset { background: var(--panel-2); border-radius: 8px; }
+  .muted { color: var(--ink-2); }
+  .tabular { font-variant-numeric: tabular-nums; font-family: var(--font-mono), ui-monospace, monospace; }
+  .eyebrow { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; }
+  .btn { display: inline-flex; align-items: center; gap: .4rem; border: 1px solid var(--line); background: var(--panel-2);
+    padding: .45rem .8rem; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; transition: border-color .15s, background .15s; }
+  .btn:hover { border-color: var(--signal); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn-primary { background: var(--signal); color: #04201D; border-color: var(--signal); }
+  :root[data-theme="light"] .btn-primary { color: #FFFFFF; }
+  .pill { display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; border-radius: 999px; padding: .15rem .55rem;
+    font-size: 11px; font-weight: 600; border: 1px solid var(--line); white-space: nowrap; }
+  .pill-signal { color: var(--signal); background: var(--signal-soft); border-color: transparent; }
+  .pill-watch { color: var(--watch); background: var(--watch-soft); border-color: transparent; }
+  .pill-breach { color: var(--breach); background: var(--breach-soft); border-color: transparent; }
+  .pill-ok { color: var(--ok); border-color: transparent; background: rgba(91, 212, 138, .12); }
+  @media (max-width: 480px) { .pill { white-space: normal; } }
+  .tab { padding: .55rem .2rem; border-bottom: 2px solid transparent; color: var(--ink-2); font-weight: 600; white-space: nowrap; }
+  .tab[aria-current="page"] { color: var(--ink); border-color: var(--signal); }
+  .tbl { width: 100%; border-collapse: collapse; }
+  .tbl th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); font-weight: 600;
+    padding: .5rem .75rem; background: var(--panel-2); position: sticky; top: 0; }
+  .tbl td { padding: .55rem .75rem; border-top: 1px solid var(--line); vertical-align: top; }
+  .tbl tr.clickable { cursor: pointer; } .tbl tr.clickable:hover td { background: var(--signal-soft); }
+  .skeleton { background: linear-gradient(90deg, var(--panel-2), var(--line), var(--panel-2)); background-size: 200% 100%;
+    animation: shimmer 1.4s infinite; border-radius: 6px; }
+  .mode-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--panel-2); }
+  .mode-switch button { display: inline-flex; align-items: center; gap: .3rem; font-size: 12px; font-weight: 600; padding: .25rem .65rem;
+    border-radius: 999px; color: var(--ink-2); }
+  .mode-switch button[aria-checked="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+  .mode-dot, .live-dot { width: 7px; height: 7px; border-radius: 99px; background: var(--ok); display: inline-block; animation: pulse 1.8s infinite; }
+  .lane { height: 3px; border-radius: 3px; }
+  .fade-up { animation: fadeUp .35s ease-out backwards; }
+  .reasoning { border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; padding: .9rem 1rem; }
+  .reasoning-bar { height: 3px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .reasoning-bar span { display: block; height: 100%; background: var(--signal); transition: width .2s linear; }
+  .md p { margin: .4rem 0; overflow-wrap: anywhere; } .md ul { list-style: disc; padding-left: 1.2rem; }
+  .md table { border-collapse: collapse; margin: .5rem 0; font-size: 13px; } .md th, .md td { border: 1px solid var(--line); padding: .3rem .55rem; text-align: left; }
+  .md th { background: var(--panel-2); }
+}
+
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .mode-dot, .live-dot, .skeleton, .fade-up { animation: none; } }

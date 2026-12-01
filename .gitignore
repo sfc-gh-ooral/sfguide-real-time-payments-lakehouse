@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+.env.local
+.env*.local
+__pycache__/
+*.pyc
+*.p8
+*.pem
+profile.json
+.api-parked/
+test-results/
