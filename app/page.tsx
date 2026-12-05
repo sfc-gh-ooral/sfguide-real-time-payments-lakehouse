@@ -165,7 +165,24 @@ export default function MonitorPage() {
       </div>
 
       <Section title="Merchants with the most declines, last hour" right={<Powered>Dynamic Table MERCHANT_MINUTE</Powered>}>
-        <div className="overflow-x-auto relative">
+        {/* Phones: one row per merchant so every number is visible; the table from md. */}
+        <ul className="md:hidden divide-y" style={{ borderColor: 'var(--line)' }}>
+          {data.topMerchants.map((t) => (
+            <li key={t.MERCHANT_ID} className="py-2.5" style={{ borderColor: 'var(--line)' }}>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <span><span className="font-medium">{t.MERCHANT_NAME}</span> <span className="muted mono text-xs">{t.MERCHANT_ID}</span></span>
+                <span className="muted text-xs">{t.CATEGORY}</span>
+              </div>
+              <dl className="grid grid-cols-4 gap-1 text-xs mt-1">
+                <div><dt className="muted">auths</dt><dd className="tabular">{fmtInt(t.AUTHS)}</dd></div>
+                <div><dt className="muted">declines</dt><dd className="tabular">{fmtInt(t.DECLINED)}</dd></div>
+                <div><dt className="muted">rate</dt><dd className="tabular" style={t.DECLINE_RATE >= DECLINE_LIMIT ? { color: 'var(--breach)' } : undefined}>{fmtPct(t.DECLINE_RATE)}</dd></div>
+                <div><dt className="muted">under $5</dt><dd className="tabular">{fmtInt(t.SMALL_AUTHS)}</dd></div>
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden md:block overflow-x-auto relative">
           <table className="tbl min-w-[560px]">
             <thead><tr><th>Merchant</th><th>Category</th><th className="text-right">Authorizations</th><th className="text-right">Declines</th><th className="text-right">Decline rate</th><th className="text-right">Under $5</th></tr></thead>
             <tbody>

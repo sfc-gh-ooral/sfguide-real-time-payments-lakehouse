@@ -69,7 +69,12 @@ export function Markdown({ text }: { text: string }) {
       const rows: string[][] = [];
       while (i < lines.length && lines[i].trim().startsWith('|')) { rows.push(lines[i].split('|').slice(1, -1).map((c) => c.trim())); i++; }
       const body = rows.filter((r) => !r.every((c) => /^:?-{2,}:?$/.test(c)));
-      out.push(<table key={k++}><thead><tr>{body[0].map((c, j) => <th key={j}>{inline(c, j)}</th>)}</tr></thead>
+      // Phones: each row as label/value pairs so no column hides behind horizontal scroll; the table from md.
+      out.push(<ul key={k++} className="md:hidden my-2 space-y-2 list-none pl-0">{body.slice(1).map((r, ri) => (
+        <li key={ri} className="inset p-2.5"><dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs">
+          {r.map((c, j) => <div key={j} className="contents"><dt className="muted">{inline(body[0][j] ?? '', j)}</dt><dd className="tabular text-right break-words">{inline(c, j)}</dd></div>)}
+        </dl></li>))}</ul>);
+      out.push(<table key={k++} className="hidden md:table"><thead><tr>{body[0].map((c, j) => <th key={j}>{inline(c, j)}</th>)}</tr></thead>
         <tbody>{body.slice(1).map((r, ri) => <tr key={ri}>{r.map((c, j) => <td key={j}>{inline(c, j)}</td>)}</tr>)}</tbody></table>);
       continue;
     }
