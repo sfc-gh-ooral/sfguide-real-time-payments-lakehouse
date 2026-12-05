@@ -59,7 +59,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             <ModeChip />
           </div>
         </div>
-        <nav className="max-w-[1320px] mx-auto px-4 flex gap-6 overflow-x-auto mt-1" aria-label="Screens">
+        <nav className="max-w-[1320px] mx-auto px-4 flex gap-3 sm:gap-6 overflow-x-auto mt-1" aria-label="Screens">
           {TABS.map((t) => (
             <Link key={t.href} href={t.href} className="tab" aria-current={current(t.href) ? 'page' : undefined}>{t.label}</Link>
           ))}

@@ -85,10 +85,23 @@ export default function PipelinePage() {
 
         <Section title="Snowpipe Streaming channels" right={<Powered>Snowpipe Streaming</Powered>}>
           {d.channels.length === 0 ? <p className="muted text-sm">No channel yet. Run <code>scripts/stream_events.py</code> to open one.</p> : (
-            <div className="overflow-x-auto relative"><table className="tbl min-w-[420px]">
+            <>
+            <ul className="md:hidden divide-y text-sm">
+              {d.channels.map((c) => (
+                <li key={c.NAME} className="py-2" style={{ borderColor: 'var(--line)' }}>
+                  <div className="mono">{c.NAME}</div>
+                  <dl className="grid grid-cols-2 gap-1 text-xs mt-1">
+                    <div><dt className="muted">opened (UTC)</dt><dd className="tabular">{ymdhm(c.CREATED_TS)}</dd></div>
+                    <div><dt className="muted">committed offset</dt><dd className="tabular break-all">{c.OFFSET_TOKEN}</dd></div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block overflow-x-auto relative"><table className="tbl min-w-[420px]">
               <thead><tr><th>Channel</th><th>Opened (UTC)</th><th className="text-right">Committed offset</th></tr></thead>
               <tbody>{d.channels.map((c) => <tr key={c.NAME}><td className="mono">{c.NAME}</td><td className="tabular">{ymdhm(c.CREATED_TS)}</td><td className="text-right tabular">{c.OFFSET_TOKEN}</td></tr>)}</tbody>
             </table></div>
+            </>
           )}
           <details className="mt-3 text-xs"><summary className="muted cursor-pointer">Pipe definition</summary>
             <pre className="inset p-3 mt-2 overflow-x-auto whitespace-pre-wrap break-all mono text-[11px]">{d.pipe.DEFINITION}</pre></details>
@@ -96,7 +109,25 @@ export default function PipelinePage() {
       </div>
 
       <Section title="Dynamic Tables" right={<Powered>Dynamic Tables · incremental refresh</Powered>}>
-        <div className="overflow-x-auto relative"><table className="tbl min-w-[720px]">
+        {/* Phones: one row per table so lags and state stay visible; the table from md. */}
+        <ul className="md:hidden divide-y text-sm">
+          {d.dts.map((x) => (
+            <li key={x.NAME} className="py-2.5" style={{ borderColor: 'var(--line)' }}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="mono">APP.{x.NAME}</span>
+                <span className={`pill ${x.LAST_STATE === 'SUCCEEDED' ? 'pill-ok' : 'pill-breach'}`}>{x.LAST_STATE || '–'}</span>
+              </div>
+              <dl className="grid grid-cols-4 gap-1 text-xs mt-1">
+                <div><dt className="muted">rows</dt><dd className="tabular">{fmtInt(x.ROWS)}</dd></div>
+                <div><dt className="muted">target</dt><dd className="tabular">{lag(x.TARGET_LAG_SEC)}</dd></div>
+                <div><dt className="muted">mean lag</dt><dd className="tabular">{lag(x.MEAN_LAG_SEC)}</dd></div>
+                <div><dt className="muted">max lag</dt><dd className="tabular" style={(x.MAXIMUM_LAG_SEC ?? 0) > x.TARGET_LAG_SEC ? { color: 'var(--watch)' } : undefined}>{lag(x.MAXIMUM_LAG_SEC)}</dd></div>
+              </dl>
+              <div className="text-xs muted mt-1">{x.REFRESH_MODE.toLowerCase()} refresh</div>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden md:block overflow-x-auto relative"><table className="tbl min-w-[720px]">
           <thead><tr><th>Table</th><th>Refresh mode</th><th className="text-right">Rows</th><th className="text-right">Target lag</th><th className="text-right">Mean lag</th><th className="text-right">Max lag</th><th>Last refresh</th></tr></thead>
           <tbody>{d.dts.map((x) => (
             <tr key={x.NAME}>

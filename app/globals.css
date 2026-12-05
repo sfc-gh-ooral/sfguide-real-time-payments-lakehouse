@@ -9,7 +9,7 @@
 }
 :root[data-theme="light"] {
   --bg: #F4F3EE; --panel: #FFFFFF; --panel-2: #ECEBE4; --line: #D9D6CC;
-  --ink: #141A22; --ink-2: #4E5B69; --signal: #0B7F76; --watch: #9A5F00; --breach: #B4362A; --ok: #1D7A45;
+  --ink: #141A22; --ink-2: #4E5B69; --signal: #08655D; --watch: #855200; --breach: #B4362A; --ok: #1D7A45;
   --signal-soft: rgba(11, 127, 118, .10); --watch-soft: rgba(154, 95, 0, .10); --breach-soft: rgba(180, 54, 42, .10);
   color-scheme: light;
 }
